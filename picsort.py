@@ -399,22 +399,9 @@ class DuplicateFinder:
 
             btn_bar = tk.Frame(thumb_frame)
             btn_bar.pack(pady=(6, 0), fill=tk.X)
-            tk.Button(
-                btn_bar,
-                text="Rename",
-                command=lambda p=file_path: self.rename_file(p)
-            ).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 2))
-            tk.Button(
-                btn_bar,
-                text="Keep",
-                command=lambda p=file_path, grp=group: self.keep_choice(grp, p)
-            ).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(2, 0))
-            tk.Button(
-                thumb_frame,
-                text="Delete",
-                fg="red",
-                command=lambda p=file_path, grp=group: self.delete_file(grp, p)
-            ).pack(pady=(6, 0), fill=tk.X)
+            tk.Button(btn_bar, text="Rename", command=lambda p=file_path: self.rename_file(p)).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 2))
+            tk.Button(btn_bar,text="Keep",command=lambda p=file_path, grp=group: self.keep_choice(grp, p)).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(2, 0))
+            tk.Button(thumb_frame,text="Delete",fg="red",command=lambda p=file_path, grp=group: self.delete_file(grp, p)).pack(pady=(6, 0), fill=tk.X)
 
     # Function For Navigating The Duplicae Groups
     def change_group(self, delta):
@@ -480,9 +467,9 @@ class DuplicateFinder:
             [p for p in grp if os.path.exists(p)]
             for grp in self.groups
         ]
-        self.groups = [grp for grp in self.groups if len(grp) > 1]
+        '''self.groups = [grp for grp in self.groups if len(grp) > 1]
         if self.group_index >= len(self.groups):
-            self.group_index = max(0, len(self.groups) - 1)
+            self.group_index = max(0, len(self.groups) - 1)'''
         self.display_group()
 
     # Delete Function
@@ -495,15 +482,15 @@ class DuplicateFinder:
         except Exception as e:
             messagebox.showwarning("Delete Failed", f"Could not delete {file_path}:\n{e}")
             return
-        group[:] = [p for p in group if p != file_path]
-        self.groups = [
+        group[:] = [p for p in group if p != file_path] #Set index to the last avil group (or 0)
+        '''self.groups = [ # Refresh
             [p for p in grp if os.path.exists(p)]
             for grp in self.groups
         ]
         self.groups = [grp for grp in self.groups if len(grp) > 1]
         if self.group_index >= len(self.groups):
             self.group_index = max(0, len(self.groups) - 1)
-        self.display_group()
+        self.display_group()'''
 
     # Get File Metadata
     def gather_metadata(self, file_path):
@@ -694,6 +681,8 @@ class PhotoSorterApp:
         self.image_label = tk.Label(self.image_frame, text="Folder not selected", font=("Arial", 24))
         self.image_label.pack(expand=True)
 
+        self.image_meta_label = tk.Label(self.image_frame, text="", font=("Arial", 11), fg="gray")
+        self.image_meta_label.pack(side=tk.BOTTOM, pady=(0, 2))
         self.counter_label = tk.Label(self.image_frame, text="", font=("Arial", 12))
         self.counter_label.pack(side=tk.BOTTOM, pady=5)
 
@@ -752,6 +741,7 @@ class PhotoSorterApp:
         if initial_dir and os.path.isdir(initial_dir):
             dialog_kwargs["initialdir"] = initial_dir
         folder = filedialog.askdirectory(**dialog_kwargs)
+        self.root.focus_force()
         if folder:
             self.input_folder = folder
             self.images = [f for f in os.listdir(folder) if f.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp'))]
@@ -912,6 +902,7 @@ class PhotoSorterApp:
         if not self.input_folder or not self.images or self.image_index >= len(self.images):
             self.image_label.config(image="", text="Folder not selected", font=("Arial", 28))
             self.counter_label.config(text="")
+            self.image_meta_label.config(text="")
         else:
             image_path = os.path.join(self.input_folder, self.images[self.image_index])
             if not os.path.exists(image_path):
@@ -919,22 +910,34 @@ class PhotoSorterApp:
                 self.show_image()
                 return
             img = Image.open(image_path)
-            img.thumbnail((900, 900))
+            self.root.update_idletasks()
+            max_width = self.root.winfo_width() - 100
+            max_height = self.root.winfo_height() - 250
+            if max_width <= 0:
+                max_width = 900
+            if max_height <= 0:
+                max_height = 600
+            max_height = max(400, max_height)
+            img.thumbnail((max_width, max_height))
             self.tk_img = ImageTk.PhotoImage(img)
             self.image_label.config(image=self.tk_img, text="")
             # Update counter
             self.counter_label.config(text=f"Image {self.image_index + 1} of {len(self.images)}")
+            metadata = self.duplicate_finder.gather_metadata(image_path)
+            self.image_meta_label.config(
+                text=f"{os.path.basename(image_path)}  |  {metadata['resolution']}  |  {metadata['date']}  |  {metadata['size']}"
+            )
 
     # Show Next Image
     def next_image(self, event=None):
         if self.images:
-            self.image_index = min(len(self.images) - 1, self.image_index + 1)
+            self.image_index = (self.image_index + 1) % len(self.images)
             self.show_image()
 
     # Show Previous Image
     def prev_image(self, event=None):
         if self.images:
-            self.image_index = max(0, self.image_index - 1)
+            self.image_index = (self.image_index - 1) % len(self.images)
             self.show_image()
 
     # Deletes the image is DELETE pressed
